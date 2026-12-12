@@ -5,57 +5,113 @@ on:
     branches: [main, feat/backend-foundation]
   pull_request:
     branches: [main]
+    paths-ignore: ['docs/**', '**/*.md']
+  workflow_dispatch:
+    inputs:
+      api_base_url:
+        description: "API HTTPS de homologação. Em branco usa USB local em debug"
+        required: false
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+concurrency:
+  group: uphr-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
 
 jobs:
-  backend:
+  checks:
     runs-on: ubuntu-latest
+    timeout-minutes: 40
     services:
       postgres:
-        image: postgres:16-alpine
+        image: postgres:17-alpine
         env:
           POSTGRES_USER: petrecord
           POSTGRES_PASSWORD: petrecord
-          POSTGRES_DB: petrecord
+          POSTGRES_DB: uph_test
         ports:
           - 5432:5432
         options: >-
-          --health-cmd="pg_isready -U petrecord -d petrecord"
+          --health-cmd="pg_isready -U petrecord -d uph_test"
           --health-interval=5s
           --health-timeout=5s
           --health-retries=10
+    env:
+      DATABASE_URL: postgresql://petrecord:petrecord@127.0.0.1:5432/uph_test
+      NODE_ENV: test
     defaults:
       run:
         working-directory: backend
-    env:
-      DATABASE_URL: postgresql://petrecord:petrecord@localhost:5432/petrecord?schema=public
-      JWT_SECRET: test-secret-with-sufficient-length
-      NODE_ENV: test
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validar API de homologação
+        env:
+          API_BASE_URL: ${{ inputs.api_base_url }}
+        run: |
+          if [[ -n "$API_BASE_URL" ]]; then
+            python3 ../mobile-app/tool/validate_api.py
+          fi
+          echo "JWT_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
       - uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
           cache: npm
-          cache-dependency-path: backend/package.json
-      - run: npm install
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
       - run: npx prisma validate
+      - run: npx prisma generate
       - run: npx prisma migrate deploy
+      - run: npx prisma migrate diff --from-url "$DATABASE_URL" --to-schema-datamodel prisma/schema.prisma --exit-code
+      - run: npm run build
       - run: npm test
       - run: npm run test:e2e
-      - run: npm run build
       - run: docker build -t universal-pet-health-record-backend .
-
-  mobile:
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: mobile-app
-    steps:
-      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
       - uses: subosito/flutter-action@v2
         with:
+          flutter-version: '3.38.9'
           channel: stable
           cache: true
-      - run: flutter pub get
-      - run: flutter analyze
-      - run: flutter test
+          pubspec-dependency-path: mobile-app/pubspec.lock
+      - name: Analisar e testar o Flutter
+        working-directory: mobile-app
+        run: |
+          flutter pub get --enforce-lockfile
+          flutter analyze --no-pub
+          flutter test --no-pub -r expanded
+      - name: Testar Flutter contra NestJS e PostgreSQL
+        run: bash test/mobile-live.sh
+      - name: Gerar e verificar o APK
+        working-directory: mobile-app
+        env:
+          API_BASE_URL: ${{ inputs.api_base_url }}
+        run: |
+          endpoint="${API_BASE_URL:-http://127.0.0.1:3000/api}"
+          flutter build apk --debug --no-pub --dart-define="API_BASE_URL=$endpoint"
+          cd build/app/outputs/flutter-apk
+          test -s app-debug.apk
+          unzip -tq app-debug.apk
+          tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
+          "$tools/apksigner" verify --verbose --print-certs app-debug.apk
+          "$tools/aapt" dump badging app-debug.apk > manifest.txt
+          grep -F "package: name='br.com.capixabatechlabs.universal_pet_health_record'" manifest.txt
+          sha256sum app-debug.apk > app-debug.apk.sha256
+          echo "$GITHUB_SHA" > commit.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: uphr-android-debug-${{ github.sha }}
+          path: |
+            mobile-app/build/app/outputs/flutter-apk/app-debug.apk
+            mobile-app/build/app/outputs/flutter-apk/app-debug.apk.sha256
+            mobile-app/build/app/outputs/flutter-apk/commit.txt
+            mobile-app/build/app/outputs/flutter-apk/manifest.txt
+          if-no-files-found: error
+          retention-days: 14
