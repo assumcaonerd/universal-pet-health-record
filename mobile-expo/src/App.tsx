@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { ActivityIndicator, Alert, Text, View } from 'react-native';
+import { ActivityIndicator, Text, View } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -7,6 +7,7 @@ import { StatusBar } from 'expo-status-bar';
 import { fetch } from 'expo/fetch';
 import * as SecureStore from 'expo-secure-store';
 import { randomUUID } from 'expo-crypto';
+import { clearPreviews } from './core/files';
 import { Api, User } from './core/api';
 import { Context, Routes } from './core/context';
 import { Login, Account } from './screens/Account';
@@ -32,6 +33,7 @@ export default function App() {
   useEffect(() => {
     let alive = true;
     async function init() {
+      clearPreviews();
       const idKey = 'uphr.preview.device';
       let id = await SecureStore.getItemAsync(idKey);
       if (!id) {
