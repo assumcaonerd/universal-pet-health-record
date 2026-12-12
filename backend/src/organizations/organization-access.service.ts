@@ -14,7 +14,7 @@ export class OrganizationAccessService {
 
     const membership = await this.prisma.organizationMembership.upsert({
       where: { organizationId_userId: { organizationId, userId: dto.userId } },
-      update: { role: dto.role },
+      update: { role: dto.role, status: 'PENDING' },
       create: { organizationId, userId: dto.userId, role: dto.role },
     });
 

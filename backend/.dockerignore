@@ -3,3 +3,8 @@ dist
 coverage
 .env
 npm-debug.log
+.env.*
+!.env.example
+*.log
+*.pem
+*.key

@@ -33,8 +33,12 @@ describe('MedicalRecordsService', () => {
     };
     const service = new MedicalRecordsService(prisma);
 
-    await expect(service.amend('other-vet', 'record', { reason: 'Correction' })).rejects.toBeInstanceOf(
-      ForbiddenException,
-    );
+    await expect(
+      service.amend('other-vet', 'record', {
+        reason: 'Correction',
+        expectedVersion: 1,
+        accessToken: 'a'.repeat(43),
+      }),
+    ).rejects.toBeInstanceOf(ForbiddenException);
   });
 });

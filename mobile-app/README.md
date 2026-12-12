@@ -1,6 +1,8 @@
-# Mobile App - Tutor
+# Aplicativo do responsável e do veterinário
 
-Aplicativo Flutter do tutor para gerenciar o prontuário de saúde do pet.
+O responsável gerencia o prontuário do animal. O profissional verificado usa uma autorização de leitura ou gravação para atender o animal, registrar medidas e corrigir as próprias consultas.
+
+Consulte [ambiente](../docs/MOBILE_SETUP.md), [Android](../docs/BUILD_ANDROID.md), [iOS](../docs/BUILD_IOS.md) e [contrato da API](../docs/API_INTEGRATION.md).
 
 ## Stack
 
@@ -15,6 +17,8 @@ Aplicativo Flutter do tutor para gerenciar o prontuário de saúde do pet.
 - `url_launcher` para abertura de downloads pré-assinados
 - `uuid` para identidade do dispositivo e eventos idempotentes de sincronização
 - `intl` para datas
+- `mobile_scanner` para QR, `pdf` e `printing` para PDF
+- `connectivity_plus`, `flutter_timezone` e `flutter_local_notifications` para conexão e lembretes
 
 ## Já implementado
 
@@ -64,7 +68,7 @@ Aplicativo Flutter do tutor para gerenciar o prontuário de saúde do pet.
 3. A API fornece uma URL de upload pré-assinada de curta duração.
 4. O app envia os bytes diretamente ao storage, junto com `Content-Type` e `x-amz-meta-sha256`.
 5. O app solicita o registro do anexo.
-6. O backend executa `HEAD` no objeto e confere SHA-256, tamanho e MIME type antes de aceitar o registro.
+6. O backend executa `HEAD` e `GET` no objeto e confere SHA-256, tamanho e MIME type antes de aceitar o registro.
 7. Para abrir um documento, a API valida a autorização do tutor e retorna uma URL de download temporária.
 
 O arquivo pode ficar no prontuário geral do pet ou ser vinculado a um `MedicalRecord` existente. As URLs pré-assinadas não são persistidas no aplicativo.
@@ -79,7 +83,7 @@ Ações que dependem de autorização online, como gerar QR, abrir documentos po
 
 Ao recuperar conexão, a fila é enviada para `/sync/push`. O backend compara a versão local com a versão corrente e pode responder com conflitos como `STALE_VERSION`, `VERSION_GAP`, `CONCURRENT_VERSION` ou `OPTIMISTIC_LOCK_FAILED`.
 
-Quando isso acontece, a alteração local permanece pendente. A interface carrega a versão atual do servidor e apresenta lado a lado os valores do servidor e deste aparelho. O tutor escolhe explicitamente entre:
+Quando isso acontece, a alteração local permanece pendente. A interface carrega a versão atual do servidor e apresenta lado a lado os valores do servidor e deste aparelho. O responsável escolhe uma destas ações.
 
 - **Usar servidor:** descarta somente aquele evento pendente e atualiza o cache com a versão oficial.
 - **Reaplicar minha alteração:** cria um novo evento idempotente baseado em `serverVersion + 1`, preservando o payload local para nova tentativa.
@@ -90,37 +94,6 @@ Nenhum conflito é resolvido automaticamente por sobrescrita silenciosa.
 
 O tutor pode consultar prescrições e histórico clínico, mas registros profissionais continuam sujeitos às regras do backend. Criação de prontuário, vacinação e prescrição exige profissional veterinário verificado e autorização clínica válida quando aplicável.
 
-Alergias podem ser informadas pelo próprio tutor quando houver conexão com a API. Quando uma alergia deixa de ser vigente, ela é marcada como inativa em vez de ser apagada, preservando o histórico.
+O responsável pode registrar alergias com sincronização posterior. Quando uma alergia deixa de ser vigente, ela é marcada como inativa em vez de ser apagada, preservando o histórico.
 
 Emendas do prontuário não substituem silenciosamente versões anteriores. A interface exibe o número da versão atual e permite consultar versões anteriores quando existentes.
-
-## API
-
-Por padrão, o Android Emulator usa:
-
-```text
-http://10.0.2.2:3000/api
-```
-
-Para apontar para outro backend:
-
-```bash
-flutter run --dart-define=API_BASE_URL=https://api.exemplo.com/api
-```
-
-## Desenvolvimento
-
-```bash
-flutter pub get
-flutter analyze
-flutter test
-flutter run
-```
-
-## Próximos passos
-
-1. sincronização offline de entidades clínicas explicitamente permitidas ao tutor
-2. notificações de vacinas, medicamentos e eventos importantes
-3. acessibilidade, internacionalização e design system
-4. telemetria de erros sem conteúdo clínico sensível
-5. política de retenção e limpeza seletiva do cache local

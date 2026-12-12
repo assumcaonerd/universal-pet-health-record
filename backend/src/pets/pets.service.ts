@@ -1,4 +1,4 @@
-import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreatePetDto } from './dto/create-pet.dto';
@@ -10,6 +10,30 @@ export class PetsService {
 
   listForOwner(ownerId: string) {
     return this.prisma.pet.findMany({ where: { primaryOwnerId: ownerId }, orderBy: { createdAt: 'desc' } });
+  }
+
+  reminders(ownerId: string) {
+    return this.prisma.pet.findMany({
+      where: { primaryOwnerId: ownerId },
+      select: {
+        id: true,
+        vaccinations: {
+          where: { nextDueDate: { not: null } },
+          select: { id: true, vaccineName: true, nextDueDate: true, batchNumber: true },
+        },
+        prescriptions: {
+          where: { startsAt: { not: null }, endsAt: { gt: new Date() }, intervalMinutes: { not: null } },
+          select: {
+            id: true, medication: true, dosage: true, frequency: true, instructions: true,
+            prescribedAt: true, startsAt: true, endsAt: true, intervalMinutes: true,
+          },
+        },
+        medicalRecords: {
+          where: { followUpAt: { not: null } },
+          select: { id: true, type: true, occurredAt: true, followUpAt: true },
+        },
+      },
+    });
   }
 
   async getForOwner(id: string, ownerId: string) {
@@ -46,10 +70,31 @@ export class PetsService {
   }
 
   async remove(id: string, ownerId: string) {
-    await this.getForOwner(id, ownerId);
-    await this.prisma.pet.delete({ where: { id } });
-    await this.audit(ownerId, 'PET_DELETED', id);
-    return { deleted: true };
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT "id" FROM "Pet" WHERE "id"=${id} AND "primaryOwnerId"=${ownerId} FOR UPDATE`;
+      const pet = await tx.pet.findFirst({
+        where: { id, primaryOwnerId: ownerId },
+        select: {
+          _count: {
+            select: {
+              medicalRecords: true,
+              allergies: true,
+              attachments: true,
+              prescriptions: true,
+              vaccinations: true,
+            },
+          },
+        },
+      });
+      if (!pet) throw new ForbiddenException();
+      if (Object.values(pet._count).some((n) => n > 0))
+        throw new ConflictException('Clinical history must be preserved');
+      await tx.pet.delete({ where: { id } });
+      await tx.auditEvent.create({
+        data: { actorId: ownerId, action: 'PET_DELETED', entityType: 'Pet', entityId: id },
+      });
+      return { deleted: true };
+    });
   }
 
   private audit(actorId: string, action: string, entityId: string, metadata?: Prisma.InputJsonValue) {

@@ -4,7 +4,7 @@ API do Universal Pet Health Record.
 
 ## Stack definida
 
-- Node.js 20
+- Node.js 22 ou 24
 - NestJS + TypeScript
 - PostgreSQL
 - Prisma ORM
@@ -40,7 +40,7 @@ API do Universal Pet Health Record.
 1. `POST /api/pets/:petId/attachments/upload-intent` gera uma URL pré-assinada curta.
 2. O cliente envia o arquivo diretamente ao storage S3 compatível.
 3. `POST /api/pets/:petId/attachments/register` registra os metadados.
-4. Antes do registro, o backend verifica tamanho, MIME type e SHA-256 informado no metadata do objeto.
+4. Antes do registro, o backend verifica tamanho, MIME type e SHA-256 calculado lendo o conteúdo do objeto.
 5. O download usa `POST /api/pets/:petId/attachments/:attachmentId/download-intent`, com autorização e URL de curta duração.
 
 O bucket deve permanecer privado. A API não entrega credenciais de storage ao cliente.
@@ -49,7 +49,7 @@ O bucket deve permanecer privado. A API não entrega credenciais de storage ao c
 
 Operações sensíveis como compartilhar prontuário, cadastrar perfil profissional, criar organização e transferir anexos exigem e-mail verificado.
 
-O MFA/TOTP é opcional. O fluxo é:
+O MFA/TOTP é opcional. O fluxo segue quatro etapas.
 
 1. `POST /api/account/mfa/setup`
 2. adicionar o `otpauthUri` em um autenticador compatível
@@ -58,20 +58,11 @@ O MFA/TOTP é opcional. O fluxo é:
 
 Em produção, configure `MFA_ENCRYPTION_KEY` como uma chave aleatória de 32 bytes codificada em Base64. A chave não deve ser versionada no Git.
 
-## Desenvolvimento local
+## Ambiente e testes
 
-```bash
-cp .env.example .env
-npm install
-npx prisma generate
-npm run start:dev
-```
+Siga o [guia de configuração](../docs/MOBILE_SETUP.md). Ele cobre `npm ci`, geração do cliente, migrações, inicialização com variáveis de ambiente, testes unitários, E2E e integração com Flutter.
 
-Para subir banco + backend:
-
-```bash
-docker compose up --build
-```
+O Compose da raiz limita as portas ao computador local. Para iniciar o contêiner da API depois de aplicar as migrações na base local, passe os segredos próprios do ambiente com `docker compose --env-file backend/.env up --build backend`. O contêiner usa modo de produção e exige um segredo JWT válido. Para confirmação sintética de e-mail, execute o servidor local em desenvolvimento conforme o guia.
 
 ## Configuração S3 compatível
 
@@ -97,11 +88,6 @@ Com a API em execução:
 - storage key isolada por pet
 - conflitos offline antigos não são aplicados sobre versões novas
 
-## Próximas etapas
+## Validações externas
 
-1. códigos de recuperação MFA e fluxo de recuperação de segundo fator
-2. notificação de novo login por e-mail
-3. testes de integração com PostgreSQL real e storage S3 compatível
-4. política de retenção/quarentena para uploads não finalizados
-5. métricas, logs estruturados e observabilidade de produção
-6. primeira interface do tutor consumindo o contrato OpenAPI
+Permanecem pendentes a verificação contra o provedor S3 final, a avaliação de retenção e quarentena, a entrega de e-mails e a observabilidade sem dados clínicos.

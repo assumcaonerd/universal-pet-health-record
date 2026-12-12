@@ -49,7 +49,7 @@ export class AccountService {
     const baseUrl = process.env.APP_PUBLIC_URL ?? 'http://localhost:3000';
     await this.email.send(user.email, 'Verifique seu e-mail', `Confirme seu e-mail: ${baseUrl}/verify-email?token=${encodeURIComponent(token)}`);
     await this.prisma.auditEvent.create({ data: { actorId: userId, action: 'EMAIL_VERIFICATION_REQUESTED', entityType: 'User', entityId: userId } });
-    return process.env.NODE_ENV === 'production'
+    return !['development', 'test'].includes(process.env.NODE_ENV ?? '')
       ? { accepted: true, expiresAt: expiresAt.toISOString() }
       : { accepted: true, developmentToken: token, expiresAt: expiresAt.toISOString() };
   }

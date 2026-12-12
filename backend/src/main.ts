@@ -30,7 +30,7 @@ async function bootstrap() {
   SwaggerModule.setup('api/docs', app, document, { jsonDocumentUrl: 'api/openapi.json' });
 
   const port = Number(process.env.PORT ?? 3000);
-  await app.listen(port, '0.0.0.0');
+  await app.listen(port, process.env.HOST || '0.0.0.0');
 }
 
 void bootstrap();

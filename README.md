@@ -1,13 +1,22 @@
 # 🐾 Universal Pet Health Record (Prontuário Universal do Pet)
-Sistema descentralizado, interoperável e centrado no tutor para o histórico de saúde e bem-estar de animais de estimação. 
-O objetivo deste projeto é eliminar a fragmentação de dados entre clínicas veterinárias, petshops, hotéis de animais e emergências, dando ao tutor o controle total e o acesso imediato ao prontuário do seu pet em qualquer lugar do mundo.
----
-## 🚀 Como Funciona (O Ecossistema)
-1. **App do Tutor (Mobile - Offline First):** O dono do pet carrega o prontuário no celular. Funciona mesmo sem internet (usando cache local criptografado) gerando um **QR Code Dinâmico** de emergência ou leitura rápida.
-2. **Portal do Veterinario (Web/Clinic):** Permite que novas clínicas leiam o QR Code (com autorização temporária do tutor), adicionem novas consultas, exames e vacinas direto no registro universal.
-3. **Módulo Petshop/Hotel:** Permite verificar atestados de vacinação (raiva, giárdia, etc.) de forma instantânea e segura, sem precisar de papéis.
----
-## 📋 Módulos de Informações Essenciais (Baseado em Boas Práticas Globais)
+
+O Universal Pet Health Record reúne identificação, vacinas, consultas, prescrições, alergias e documentos de um animal. O objetivo é facilitar a continuidade dos cuidados entre clínicas com autorização do responsável.
+
+## Versão móvel para testes
+
+O responsável pode consultar a última cópia sincronizada, acompanhar doses, gerar PDF e autorizar uma consulta ou gravação. O veterinário verificado usa o mesmo app e apresenta o QR ou o token por um canal autenticado. Emitir e abrir uma autorização exige conexão. A câmera lê o código impresso. A leitura de um chip implantado exige equipamento próprio.
+
+O projeto utiliza Flutter e Material 3, NestJS com TypeScript, Prisma e PostgreSQL. Os anexos usam um bucket privado compatível com S3. O cliente armazena dados por conta no armazenamento seguro do sistema. O servidor aplica os limites de acesso e preserva as versões das consultas.
+
+- [Configuração do ambiente](docs/MOBILE_SETUP.md) e [arquitetura](docs/ARCHITECTURE.md)
+- [Instalação do APK e Actions](docs/BUILD_ANDROID.md) e [preparação para iOS](docs/BUILD_IOS.md)
+- [API e compartilhamento](docs/API_INTEGRATION.md), [sincronização](docs/OFFLINE_SYNC.md) e [segurança](docs/SECURITY.md)
+- [Resultados dos testes e limites da entrega](docs/IMPLEMENTATION_REPORT.md)
+
+## Visão de produto
+
+Os itens seguintes descrevem o escopo de longo prazo. O portal de clínicas, a integração com petshops e hotéis, a biometria e os leitores externos continuam fora da validação desta versão. O relatório identifica os recursos disponíveis para teste.
+
 ### 1. Identificação Inegociável
 - Nome, Espécie, Raça, Pelagem/Cor, Data de Nascimento (ou idade estimada).
 - **Identificação Biométrica/Eletrônica:** Número do Microchip (padrão ISO 11784/11785) e foto do focinho (biometria facial pet) ou impressão nasal.
@@ -24,18 +33,12 @@ O objetivo deste projeto é eliminar a fragmentação de dados entre clínicas v
 - Dieta atual (marca, quantidade, restrições alimentares).
 - Comportamento (nível de sociabilidade com outros cães/humanos, reações a fogos de artifício ou manuseio).
 ---
-## 🔒 Privacidade e Segurança (LGPD e GDPR)
-- **Consentimento Dinâmico:** O tutor gera um token de acesso de 15 minutos para que o veterinário da nova clínica visualize ou edite o prontuário.
-- **Criptografia Ponta a Ponta:** Dados sensíveis armazenados com chaves pertencentes exclusivamente ao dono do pet.
----
-## 🛠️ Tecnologias Sugeridas
-- **Mobile:** Flutter (para rodar liso em Android e iOS com suporte nativo a SQLite/Hive para modo offline).
-- **Backend:** Node.js (NestJS) ou Go, com arquitetura orientada a eventos.
-- **Banco de Dados:** PostgreSQL (dados relacionais estruturados) + MongoDB ou Armazenamento de Objetos (para exames e imagens).
-- **Padrão de Dados:** Baseado em interoperabilidade JSON para facilitar a integração com sistemas de clínicas já existentes (como SimplesVet, HiperZoo, etc.).
----
+## Privacidade
+
+O consentimento é temporário e revogável. O padrão é uma abertura de leitura por até 15 minutos. O controle de acesso no servidor e a proteção de dados no dispositivo têm limites documentados. A avaliação de privacidade e conformidade para uso comercial permanece pendente.
+
 ## 🤝 Como Contribuir
-Este é um projeto aberto para o bem-estar animal. 
+Este é um projeto aberto para o bem-estar animal.
 1. Faça um *Fork* do projeto.
 2. Crie sua *Branch* de funcionalidade (`git checkout -b feature/NovaFuncao`).
 3. Faça o *Commit* (`git commit -m 'Adiciona suporte a leitor de microchip'`).

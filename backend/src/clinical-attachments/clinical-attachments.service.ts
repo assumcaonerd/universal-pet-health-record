@@ -45,12 +45,19 @@ export class ClinicalAttachmentsService {
         metadata: { petId },
       },
     });
-    return { ...signed, attachmentId: attachment.id, sha256: attachment.sha256, sizeBytes: attachment.sizeBytes };
+    return {
+      ...signed,
+      attachmentId: attachment.id,
+      sha256: attachment.sha256,
+      sizeBytes: attachment.sizeBytes,
+    };
   }
 
   async register(userId: string, petId: string, dto: RegisterClinicalAttachmentDto) {
     await this.requireOwner(petId, userId);
 
+    if (dto.isPetPhoto && (!['image/png', 'image/jpeg'].includes(dto.mimeType) || dto.sizeBytes > 5000000))
+      throw new BadRequestException();
     if (!dto.storageKey.startsWith(`pets/${petId}/clinical/`)) {
       throw new BadRequestException('Invalid storage key for pet');
     }
@@ -73,6 +80,7 @@ export class ClinicalAttachmentsService {
         petId,
         medicalRecordId: dto.medicalRecordId,
         authorId: userId,
+        isPetPhoto: dto.isPetPhoto ?? false,
         fileName: dto.fileName,
         mimeType: dto.mimeType,
         storageKey: dto.storageKey,

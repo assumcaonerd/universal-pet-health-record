@@ -1,10 +1,22 @@
-import { IsInt, IsNotEmpty, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min } from 'class-validator';
+import {
+  IsBoolean,
+  IsInt,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Matches,
+  Max,
+  MaxLength,
+  Min,
+} from 'class-validator';
 
 export class RegisterClinicalAttachmentDto {
   @IsString()
   @IsNotEmpty()
   @MaxLength(255)
   fileName!: string;
+  @IsOptional() @IsBoolean() isPetPhoto?: boolean;
 
   @IsString()
   @IsNotEmpty()

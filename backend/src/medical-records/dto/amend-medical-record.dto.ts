@@ -1,23 +1,7 @@
-import { IsNotEmpty, IsOptional, IsString, MaxLength } from 'class-validator';
-
-export class AmendMedicalRecordDto {
-  @IsOptional()
-  @IsString()
-  @MaxLength(4000)
-  diagnosis?: string;
-
-  @IsOptional()
-  @IsString()
-  @MaxLength(4000)
-  treatment?: string;
-
-  @IsOptional()
-  @IsString()
-  @MaxLength(8000)
-  notes?: string;
-
-  @IsString()
-  @IsNotEmpty()
-  @MaxLength(500)
-  reason!: string;
+import { IsString, IsInt, Min, MaxLength, Matches } from 'class-validator';
+import { ClinicalFieldsDto } from './clinical-fields.dto';
+export class AmendMedicalRecordDto extends ClinicalFieldsDto {
+  @Matches(/^[A-Za-z0-9_-]{43}$/) accessToken!: string;
+  @IsInt() @Min(1) expectedVersion!: number;
+  @IsString() @Matches(/\S/) @MaxLength(500) reason!: string;
 }

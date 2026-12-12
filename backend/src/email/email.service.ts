@@ -8,10 +8,9 @@ export class EmailService {
     const from = process.env.EMAIL_FROM ?? 'noreply@petrecord.local';
 
     if (!apiUrl || !apiKey) {
-      if (process.env.NODE_ENV === 'production') {
+      if (!['development', 'test'].includes(process.env.NODE_ENV ?? '')) {
         throw new ServiceUnavailableException('Email provider is not configured');
       }
-      console.info(`[email-dev] to=${to} subject=${subject} text=${text}`);
       return { delivered: false, development: true };
     }
 
