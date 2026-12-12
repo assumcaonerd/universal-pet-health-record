@@ -1,0 +1,36 @@
+{
+  "expo": {
+    "name": "UPHR Preview",
+    "slug": "uphr-preview",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#F3F7F7",
+    "ios": {
+      "supportsTablet": false,
+      "infoPlist": {
+        "NSCameraUsageDescription": "Leia o QR Code temporário de acesso ao prontuário do animal.",
+        "NSPhotoLibraryUsageDescription": "Escolha uma foto do animal ou uma imagem de exame para anexar ao prontuário."
+      }
+    },
+    "plugins": [
+      "expo-secure-store",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Leia o QR Code temporário de acesso ao prontuário do animal.",
+          "recordAudioAndroid": false,
+          "microphonePermission": false
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Escolha uma foto do animal ou uma imagem de exame para anexar ao prontuário.",
+          "cameraPermission": false,
+          "microphonePermission": false
+        }
+      ]
+    ]
+  }
+}
