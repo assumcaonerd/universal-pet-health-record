@@ -6,20 +6,28 @@ class ReminderService {
   ReminderService(this.store);
   final OfflineStore store;
 
-  Future<List<CareReminder>> upcoming(List<Pet> pets, {DateTime? now, int horizonDays = 45}) async {
+  Future<List<CareReminder>> upcoming(List<Pet> pets,
+      {DateTime? now, int horizonDays = 45}) async {
     final clock = now ?? DateTime.now();
     final horizon = clock.add(Duration(days: horizonDays));
     final reminders = <CareReminder>[];
 
+    final schedules = await store.schedules();
     for (final pet in pets) {
-      final snapshot = await store.loadClinicalSnapshot(pet.id);
+      final current = await store.loadClinicalSnapshot(pet.id);
+      final latest = schedules[pet.id];
+      final snapshot = latest != null &&
+              (current == null || latest.savedAt.isAfter(current.savedAt))
+          ? latest
+          : current;
       if (snapshot == null) continue;
 
       for (final raw in snapshot.vaccinations) {
         final vaccine = Map<String, dynamic>.from(raw as Map);
         final due = DateTime.tryParse(vaccine['nextDueDate'] as String? ?? '');
         if (due == null || due.isAfter(horizon)) continue;
-        final sourceId = vaccine['id'] as String? ?? '${vaccine['vaccineName']}-${due.toIso8601String()}';
+        final sourceId = vaccine['id'] as String? ??
+            '${vaccine['vaccineName']}-${due.toIso8601String()}';
         reminders.add(CareReminder(
           id: 'vaccine:$sourceId',
           petId: pet.id,
@@ -28,7 +36,9 @@ class ReminderService {
           title: 'Vacina: ${vaccine['vaccineName'] ?? 'próxima dose'}',
           dueAt: due,
           sourceId: sourceId,
-          detail: vaccine['batchNumber'] == null ? null : 'Lote ${vaccine['batchNumber']}',
+          detail: vaccine['batchNumber'] == null
+              ? null
+              : 'Lote ${vaccine['batchNumber']}',
         ));
       }
 
@@ -36,10 +46,24 @@ class ReminderService {
         final start = prescription.startsAt;
         final end = prescription.endsAt;
         final interval = prescription.intervalMinutes;
-        if (start == null || interval == null || interval <= 0) continue;
+        if (start == null ||
+            end == null ||
+            interval == null ||
+            interval < 15 ||
+            end.isBefore(clock) ||
+            prescription.dosage.trim().isEmpty ||
+            prescription.frequency.trim().isEmpty) {
+          continue;
+        }
 
-        var doseAt = start;
-        final hardStop = end == null || end.isAfter(horizon) ? horizon : end;
+        final elapsed = clock
+            .subtract(const Duration(hours: 24))
+            .difference(start)
+            .inMinutes;
+        var doseAt = elapsed <= 0
+            ? start
+            : start.add(Duration(minutes: (elapsed ~/ interval) * interval));
+        final hardStop = end.isAfter(horizon) ? horizon : end;
         var generated = 0;
         while (!doseAt.isAfter(hardStop) && generated < 256) {
           if (!doseAt.isBefore(clock.subtract(const Duration(hours: 24)))) {
@@ -51,7 +75,9 @@ class ReminderService {
               title: '${prescription.medication} • ${prescription.dosage}',
               dueAt: doseAt,
               sourceId: prescription.id,
-              detail: prescription.instructions?.isNotEmpty == true ? prescription.instructions : prescription.frequency,
+              detail: prescription.instructions?.isNotEmpty == true
+                  ? prescription.instructions
+                  : prescription.frequency,
             ));
           }
           doseAt = doseAt.add(Duration(minutes: interval));
@@ -61,7 +87,11 @@ class ReminderService {
 
       for (final record in snapshot.records) {
         final due = record.followUpAt;
-        if (due == null || due.isAfter(horizon) || due.isBefore(clock.subtract(const Duration(days: 7)))) continue;
+        if (due == null ||
+            due.isAfter(horizon) ||
+            due.isBefore(clock.subtract(const Duration(days: 7)))) {
+          continue;
+        }
         reminders.add(CareReminder(
           id: 'followup:${record.id}',
           petId: pet.id,
@@ -70,7 +100,9 @@ class ReminderService {
           title: 'Retorno veterinário',
           dueAt: due,
           sourceId: record.id,
-          detail: record.diagnosis?.isNotEmpty == true ? record.diagnosis : record.type,
+          detail: record.diagnosis?.isNotEmpty == true
+              ? record.diagnosis
+              : record.type,
         ));
       }
     }

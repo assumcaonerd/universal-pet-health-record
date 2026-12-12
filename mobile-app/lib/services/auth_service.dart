@@ -1,3 +1,4 @@
+import 'dart:async';
 import '../core/api_client.dart';
 import '../core/session_store.dart';
 
@@ -17,35 +18,35 @@ class AuthService {
       'email': email,
       'password': password,
       if (mfaCode != null && mfaCode.isNotEmpty) 'mfaCode': mfaCode,
-      if (recoveryCode != null && recoveryCode.isNotEmpty) 'recoveryCode': recoveryCode,
+      if (recoveryCode != null && recoveryCode.isNotEmpty)
+        'recoveryCode': recoveryCode,
     });
-    await sessionStore.save(
-      accessToken: result['accessToken'] as String,
-      refreshToken: result['refreshToken'] as String,
-      sessionId: result['sessionId'] as String?,
-    );
+    await sessionStore.accept(result);
   }
 
-  Future<void> register({required String name, required String email, required String password}) async {
+  Future<void> register(
+      {required String name,
+      required String email,
+      required String password}) async {
     final result = await api.post('/auth/register', {
       'name': name,
       'email': email,
       'password': password,
     });
-    await sessionStore.save(
-      accessToken: result['accessToken'] as String,
-      refreshToken: result['refreshToken'] as String,
-      sessionId: result['sessionId'] as String?,
-    );
+    await sessionStore.accept(result);
   }
 
   Future<void> logout() async {
     final refresh = await sessionStore.refreshToken;
-    if (refresh != null) {
-      try {
-        await api.post('/auth/logout', {'refreshToken': refresh});
-      } catch (_) {}
-    }
     await sessionStore.clear();
+    if (refresh != null) unawaited(_revoke(refresh));
+  }
+
+  Future<void> _revoke(String refresh) async {
+    try {
+      await api.post('/auth/logout', {'refreshToken': refresh});
+    } catch (_) {
+      // The local session is already closed, even when offline.
+    }
   }
 }

@@ -22,7 +22,7 @@ class RemindersScreen extends StatefulWidget {
 class _RemindersScreenState extends State<RemindersScreen> {
   final NotificationService _notifications = NotificationService();
   final ReminderStateService _states = ReminderStateService();
-  bool _loading = true;
+  bool _loading = true, _allowed = true;
   List<CareReminder> _items = const [];
   Map<String, ReminderState> _stateMap = const {};
   NotificationPreferences _prefs = const NotificationPreferences();
@@ -37,7 +37,8 @@ class _RemindersScreenState extends State<RemindersScreen> {
     final prefs = await _notifications.preferences();
     final items = await ReminderService(OfflineStore()).upcoming(widget.pets);
     final states = await _states.all();
-    await _notifications.reschedule(items);
+    _allowed = await _notifications.request() &&
+        await _notifications.reschedule(items);
     if (!mounted) return;
     setState(() {
       _prefs = prefs;
@@ -68,7 +69,9 @@ class _RemindersScreenState extends State<RemindersScreen> {
       } on ApiException catch (e) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Não foi possível registrar a dose no prontuário: ${e.message}')),
+            SnackBar(
+                content: Text(
+                    'Não foi possível registrar a dose no prontuário: ${e.message}')),
           );
         }
         return;
@@ -93,20 +96,27 @@ class _RemindersScreenState extends State<RemindersScreen> {
           ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')),
-          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Registrar')),
+          TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancelar')),
+          FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Registrar')),
         ],
       ),
     );
     if (confirmed != true) return;
     try {
-      await AdherenceService(widget.api).record(item, taken: false, note: note.text);
+      await AdherenceService(widget.api)
+          .record(item, taken: false, note: note.text);
       await _states.complete(item.id);
       await _load();
     } on ApiException catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Não foi possível registrar a omissão: ${e.message}')),
+          SnackBar(
+              content:
+                  Text('Não foi possível registrar a omissão: ${e.message}')),
         );
       }
     }
@@ -146,7 +156,8 @@ class _RemindersScreenState extends State<RemindersScreen> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text('Preferências de lembrete', style: Theme.of(context).textTheme.titleLarge),
+                  Text('Preferências de lembrete',
+                      style: Theme.of(context).textTheme.titleLarge),
                   SwitchListTile(
                     title: const Text('Vacinas'),
                     value: draft.vaccines,
@@ -179,7 +190,8 @@ class _RemindersScreenState extends State<RemindersScreen> {
                   ),
                   DropdownButtonFormField<int>(
                     initialValue: draft.advanceHours,
-                    decoration: const InputDecoration(labelText: 'Avisar com antecedência'),
+                    decoration: const InputDecoration(
+                        labelText: 'Avisar com antecedência'),
                     items: const [
                       DropdownMenuItem(value: 1, child: Text('1 hora antes')),
                       DropdownMenuItem(value: 6, child: Text('6 horas antes')),
@@ -215,17 +227,25 @@ class _RemindersScreenState extends State<RemindersScreen> {
     );
   }
 
-  String _dateTime(DateTime date) => DateFormat('dd/MM/yyyy HH:mm').format(date.toLocal());
+  String _dateTime(DateTime date) =>
+      DateFormat('dd/MM/yyyy HH:mm').format(date.toLocal());
 
   @override
   Widget build(BuildContext context) {
-    final active = _items.where((e) => _stateMap[e.id]?.completed != true).toList();
-    final completed = _items.where((e) => _stateMap[e.id]?.completed == true).toList();
+    final active =
+        _items.where((e) => _stateMap[e.id]?.completed != true).toList();
+    final completed =
+        _items.where((e) => _stateMap[e.id]?.completed == true).toList();
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('Cuidados e lembretes'),
-        actions: [IconButton(tooltip: 'Preferências', onPressed: _settings, icon: const Icon(Icons.tune))],
+        actions: [
+          IconButton(
+              tooltip: 'Preferências',
+              onPressed: _settings,
+              icon: const Icon(Icons.tune))
+        ],
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
@@ -234,6 +254,13 @@ class _RemindersScreenState extends State<RemindersScreen> {
               child: ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
+                  if (!_allowed)
+                    const ListTile(
+                        leading: Icon(Icons.notifications_off_outlined),
+                        title: Text(
+                            'Alertas indisponíveis. Confira as permissões do aparelho.')),
+                  const Text(
+                      'Os horários das notificações podem variar conforme o sistema. As doses seguem os horários prescritos.'),
                   if (active.isEmpty)
                     const Card(
                       child: Padding(
@@ -246,11 +273,14 @@ class _RemindersScreenState extends State<RemindersScreen> {
                     ),
                   ...active.map((item) {
                     final state = _stateMap[item.id];
-                    final dueText = item.overdue ? 'atrasado desde' : 'previsto para';
+                    final dueText =
+                        item.overdue ? 'atrasado desde' : 'previsto para';
                     final snoozed = state?.snoozedUntil;
                     return Card(
                       child: ListTile(
-                        onTap: item.kind == CareReminderKind.medication ? () => _openAdherence(item) : null,
+                        onTap: item.kind == CareReminderKind.medication
+                            ? () => _openAdherence(item)
+                            : null,
                         leading: CircleAvatar(
                           child: Icon(
                             item.kind == CareReminderKind.vaccine
@@ -272,9 +302,15 @@ class _RemindersScreenState extends State<RemindersScreen> {
                           onSelected: (value) {
                             if (value == 'done') _complete(item);
                             if (value == 'skip') _skip(item);
-                            if (value == '1h') _snooze(item, const Duration(hours: 1));
-                            if (value == '6h') _snooze(item, const Duration(hours: 6));
-                            if (value == '1d') _snooze(item, const Duration(days: 1));
+                            if (value == '1h') {
+                              _snooze(item, const Duration(hours: 1));
+                            }
+                            if (value == '6h') {
+                              _snooze(item, const Duration(hours: 6));
+                            }
+                            if (value == '1d') {
+                              _snooze(item, const Duration(days: 1));
+                            }
                           },
                           itemBuilder: (_) => [
                             PopupMenuItem(
@@ -288,11 +324,16 @@ class _RemindersScreenState extends State<RemindersScreen> {
                               ),
                             ),
                             if (item.kind == CareReminderKind.medication)
-                              const PopupMenuItem(value: 'skip', child: Text('Registrar dose omitida')),
+                              const PopupMenuItem(
+                                  value: 'skip',
+                                  child: Text('Registrar dose omitida')),
                             const PopupMenuDivider(),
-                            const PopupMenuItem(value: '1h', child: Text('Adiar 1 hora')),
-                            const PopupMenuItem(value: '6h', child: Text('Adiar 6 horas')),
-                            const PopupMenuItem(value: '1d', child: Text('Adiar 1 dia')),
+                            const PopupMenuItem(
+                                value: '1h', child: Text('Adiar 1 hora')),
+                            const PopupMenuItem(
+                                value: '6h', child: Text('Adiar 6 horas')),
+                            const PopupMenuItem(
+                                value: '1d', child: Text('Adiar 1 dia')),
                           ],
                         ),
                       ),
@@ -304,11 +345,15 @@ class _RemindersScreenState extends State<RemindersScreen> {
                       children: completed
                           .map(
                             (item) => ListTile(
-                              onTap: item.kind == CareReminderKind.medication ? () => _openAdherence(item) : null,
+                              onTap: item.kind == CareReminderKind.medication
+                                  ? () => _openAdherence(item)
+                                  : null,
                               leading: const Icon(Icons.check_circle_outline),
                               title: Text(item.title),
                               subtitle: Text(item.petName),
-                              trailing: TextButton(onPressed: () => _reopen(item), child: const Text('Reabrir')),
+                              trailing: TextButton(
+                                  onPressed: () => _reopen(item),
+                                  child: const Text('Reabrir')),
                             ),
                           )
                           .toList(),

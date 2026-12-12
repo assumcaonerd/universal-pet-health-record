@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'core/api_client.dart';
-import 'core/offline_store.dart';
+import 'core/api_config.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'core/session_store.dart';
 import 'screens/home_screen.dart';
 import 'screens/login_screen.dart';
@@ -34,7 +35,8 @@ class _PetHealthAppState extends State<PetHealthApp> {
     super.initState();
     _sessionStore = SessionStore();
     _api = ApiClient(
-      baseUrl: const String.fromEnvironment('API_BASE_URL', defaultValue: 'http://10.0.2.2:3000/api'),
+      baseUrl: ApiConfig.baseUrl,
+      onExpired: _expire,
       sessionStore: _sessionStore,
     );
     _auth = AuthService(_api, _sessionStore);
@@ -42,10 +44,17 @@ class _PetHealthAppState extends State<PetHealthApp> {
   }
 
   Future<void> _restoreSession() async {
-    final token = await _sessionStore.accessToken;
+    var valid = false;
+    try {
+      valid = await _sessionStore.restore();
+      if (!valid) await _sessionStore.clear();
+    } catch (_) {
+      valid = false;
+    }
+    if (!valid) await NotificationService().cancel();
     if (!mounted) return;
     setState(() {
-      _authenticated = token != null && token.isNotEmpty;
+      _authenticated = valid;
       _checkingSession = false;
     });
   }
@@ -57,9 +66,26 @@ class _PetHealthAppState extends State<PetHealthApp> {
     });
   }
 
+  final _navigator = GlobalKey<NavigatorState>();
+  Future<void> _expire() async {
+    try {
+      await _sessionStore.clear();
+    } finally {
+      await _signedOut();
+    }
+  }
+
   Future<void> _logout() async {
-    await _auth.logout();
-    await OfflineStore().clearAccountScopedData();
+    try {
+      await _auth.logout();
+    } finally {
+      await _signedOut();
+    }
+  }
+
+  Future<void> _signedOut() async {
+    _navigator.currentState?.popUntil((route) => route.isFirst);
+    await NotificationService().cancel();
     if (!mounted) return;
     setState(() => _authenticated = false);
   }
@@ -67,12 +93,17 @@ class _PetHealthAppState extends State<PetHealthApp> {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      navigatorKey: _navigator,
+      locale: const Locale('pt', 'BR'),
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      supportedLocales: const [Locale('pt', 'BR')],
       debugShowCheckedModeBanner: false,
       title: 'Pet Health Record',
       theme: ThemeData(
         useMaterial3: true,
         colorSchemeSeed: const Color(0xFF2D6A4F),
-        inputDecorationTheme: const InputDecorationTheme(border: OutlineInputBorder()),
+        inputDecorationTheme:
+            const InputDecorationTheme(border: OutlineInputBorder()),
         cardTheme: const CardThemeData(margin: EdgeInsets.zero),
       ),
       home: _checkingSession

@@ -9,11 +9,14 @@ class ReminderState {
   final DateTime? snoozedUntil;
   bool get completed => completedAt != null;
 
-  Map<String, dynamic> toJson() => {'completedAt': completedAt?.toIso8601String(), 'snoozedUntil': snoozedUntil?.toIso8601String()};
+  Map<String, dynamic> toJson() => {
+        'completedAt': completedAt?.toIso8601String(),
+        'snoozedUntil': snoozedUntil?.toIso8601String()
+      };
   factory ReminderState.fromJson(Map<String, dynamic> json) => ReminderState(
-    completedAt: DateTime.tryParse(json['completedAt'] as String? ?? ''),
-    snoozedUntil: DateTime.tryParse(json['snoozedUntil'] as String? ?? ''),
-  );
+        completedAt: DateTime.tryParse(json['completedAt'] as String? ?? ''),
+        snoozedUntil: DateTime.tryParse(json['snoozedUntil'] as String? ?? ''),
+      );
 }
 
 class ReminderStateService {
@@ -23,13 +26,14 @@ class ReminderStateService {
 
   final FlutterSecureStorage _storage;
   final OfflineStore _offline;
-  static const _key = 'care_reminder_states_v1';
+  String get _key => _offline.key('care_reminder_states_v1');
 
   Future<Map<String, ReminderState>> all() async {
     final raw = await _storage.read(key: _key);
     if (raw == null) return {};
     final decoded = Map<String, dynamic>.from(jsonDecode(raw) as Map);
-    return decoded.map((key, value) => MapEntry(key, ReminderState.fromJson(Map<String, dynamic>.from(value as Map))));
+    return decoded.map((key, value) => MapEntry(
+        key, ReminderState.fromJson(Map<String, dynamic>.from(value as Map))));
   }
 
   Future<void> complete(String reminderId) async {
@@ -52,7 +56,8 @@ class ReminderStateService {
     final states = await all();
     states.remove(reminderId);
     await _save(states);
-    await _queue(reminderId, {'completedAt': null, 'snoozedUntil': null, 'reopened': true});
+    await _queue(reminderId,
+        {'completedAt': null, 'snoozedUntil': null, 'reopened': true});
   }
 
   Future<void> applyRemote(String reminderId, ReminderState? state) async {
@@ -79,7 +84,8 @@ class ReminderStateService {
   }
 
   Future<void> _save(Map<String, ReminderState> states) => _storage.write(
-    key: _key,
-    value: jsonEncode(states.map((key, value) => MapEntry(key, value.toJson()))),
-  );
+        key: _key,
+        value: jsonEncode(
+            states.map((key, value) => MapEntry(key, value.toJson()))),
+      );
 }
