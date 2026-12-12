@@ -1,5 +1,6 @@
+import { PrismaErrorFilter } from './prisma/prisma-error.filter';
 import { Module } from '@nestjs/common';
-import { APP_GUARD } from '@nestjs/core';
+import { APP_GUARD, APP_FILTER } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { AccessGrantsModule } from './access-grants/access-grants.module';
 import { AccountModule } from './account/account.module';
@@ -38,6 +39,9 @@ import { VaccinationsModule } from './vaccinations/vaccinations.module';
     ClinicalAttachmentsModule,
     SyncModule,
   ],
-  providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
+  providers: [
+    { provide: APP_FILTER, useClass: PrismaErrorFilter },
+    { provide: APP_GUARD, useClass: ThrottlerGuard },
+  ],
 })
 export class AppModule {}

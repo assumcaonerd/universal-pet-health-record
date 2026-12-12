@@ -52,6 +52,7 @@ enum MedicationAdherenceStatus {
 }
 
 model User {
+  operations                ClinicalOperation[]
   id                        String                     @id @default(uuid())
   email                     String                     @unique
   name                      String
@@ -79,76 +80,80 @@ model User {
 }
 
 model AuthSession {
-  id               String   @id @default(uuid())
+  id               String    @id @default(uuid())
   userId           String
-  refreshTokenHash String   @unique
+  refreshTokenHash String    @unique
   deviceId         String?
   userAgent        String?
   ipAddress        String?
   expiresAt        DateTime
   revokedAt        DateTime?
-  createdAt        DateTime @default(now())
-  updatedAt        DateTime @updatedAt
-  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, revokedAt])
 }
 
 model PasswordResetToken {
-  id        String   @id @default(uuid())
+  id        String    @id @default(uuid())
   userId    String
-  tokenHash String   @unique
+  tokenHash String    @unique
   expiresAt DateTime
   usedAt    DateTime?
-  createdAt DateTime @default(now())
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, expiresAt])
 }
 
 model EmailVerificationToken {
-  id        String   @id @default(uuid())
+  id        String    @id @default(uuid())
   userId    String
-  tokenHash String   @unique
+  tokenHash String    @unique
   expiresAt DateTime
   usedAt    DateTime?
-  createdAt DateTime @default(now())
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, expiresAt])
 }
 
 model TotpConfiguration {
-  id               String   @id @default(uuid())
-  userId           String   @unique
+  id               String    @id @default(uuid())
+  userId           String    @unique
   secretCiphertext String
   iv               String
   authTag          String
   enabledAt        DateTime?
-  createdAt        DateTime @default(now())
-  updatedAt        DateTime @updatedAt
-  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 model MfaRecoveryCode {
-  id        String   @id @default(uuid())
+  id        String    @id @default(uuid())
   userId    String
-  codeHash  String   @unique
+  codeHash  String    @unique
   usedAt    DateTime?
-  createdAt DateTime @default(now())
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, usedAt])
 }
 
 model Pet {
+  operations                ClinicalOperation[]
+  sex                       String?
+  coat                      String?
+  chronicConditions         String?
   id                        String                     @id @default(uuid())
   primaryOwnerId            String
   name                      String
   species                   PetSpecies
   breed                     String?
   birthDate                 DateTime?
-  microchip                 String?
+  microchip                 String?                    @unique
   version                   Int                        @default(1)
   createdAt                 DateTime                   @default(now())
   updatedAt                 DateTime                   @updatedAt
@@ -161,6 +166,7 @@ model Pet {
   accessGrants              AccessGrant[]
   medicationAdherenceEvents MedicationAdherenceEvent[]
 
+  @@index([primaryOwnerId, microchip])
   @@index([primaryOwnerId])
 }
 
@@ -188,7 +194,7 @@ model OrganizationMembership {
   organization   Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   user           User               @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  @@unique([organizationId, userId])
+  @@unique([organizationId, userId], map: "OrganizationMembership_org_user_key")
 }
 
 model ProfessionalProfile {
@@ -202,43 +208,61 @@ model ProfessionalProfile {
   updatedAt          DateTime           @updatedAt
   user               User               @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  @@unique([licenseNumber, licenseState])
+  @@unique([licenseNumber, licenseState], map: "ProfessionalProfile_license_key")
 }
 
 model MedicalRecord {
-  id               String                 @id @default(uuid())
-  petId            String
-  veterinarianId   String
-  organizationId   String?
-  type             String
-  occurredAt       DateTime
-  diagnosis        String?
-  treatment        String?
-  notes            String?
-  followUpAt       DateTime?
-  currentVersion   Int                    @default(1)
-  createdAt        DateTime               @default(now())
-  updatedAt        DateTime               @updatedAt
-  pet              Pet                    @relation(fields: [petId], references: [id], onDelete: Cascade)
-  veterinarian     User                   @relation("RecordVeterinarian", fields: [veterinarianId], references: [id])
-  organization     Organization?          @relation(fields: [organizationId], references: [id])
-  versions         MedicalRecordVersion[]
-  prescriptions    Prescription[]
-  attachments      ClinicalAttachment[]
+  chiefComplaint        String?
+  anamnesis             String?
+  weightKg              Float?
+  temperatureC          Float?
+  heartRateBpm          Int?
+  respiratoryRatePerMin Int?
+  physicalExam          String?
+  suspectedDiagnosis    String?
+  clinicalPlan          String?
+  id                    String                 @id @default(uuid())
+  petId                 String
+  veterinarianId        String
+  organizationId        String?
+  type                  String
+  occurredAt            DateTime
+  diagnosis             String?
+  treatment             String?
+  notes                 String?
+  followUpAt            DateTime?
+  currentVersion        Int                    @default(1)
+  createdAt             DateTime               @default(now())
+  updatedAt             DateTime               @updatedAt
+  pet                   Pet                    @relation(fields: [petId], references: [id], onDelete: Cascade)
+  veterinarian          User                   @relation("RecordVeterinarian", fields: [veterinarianId], references: [id])
+  organization          Organization?          @relation(fields: [organizationId], references: [id])
+  versions              MedicalRecordVersion[]
+  prescriptions         Prescription[]
+  attachments           ClinicalAttachment[]
 }
 
 model MedicalRecordVersion {
-  id              String        @id @default(uuid())
-  medicalRecordId String
-  version         Int
-  diagnosis       String?
-  treatment       String?
-  notes           String?
-  reason          String?
-  authorId        String
-  createdAt       DateTime      @default(now())
-  medicalRecord   MedicalRecord @relation(fields: [medicalRecordId], references: [id], onDelete: Cascade)
-  author          User          @relation("VersionAuthor", fields: [authorId], references: [id])
+  chiefComplaint        String?
+  anamnesis             String?
+  weightKg              Float?
+  temperatureC          Float?
+  heartRateBpm          Int?
+  respiratoryRatePerMin Int?
+  physicalExam          String?
+  suspectedDiagnosis    String?
+  clinicalPlan          String?
+  id                    String        @id @default(uuid())
+  medicalRecordId       String
+  version               Int
+  diagnosis             String?
+  treatment             String?
+  notes                 String?
+  reason                String?
+  authorId              String
+  createdAt             DateTime      @default(now())
+  medicalRecord         MedicalRecord @relation(fields: [medicalRecordId], references: [id], onDelete: Cascade)
+  author                User          @relation("VersionAuthor", fields: [authorId], references: [id])
 
   @@unique([medicalRecordId, version])
 }
@@ -260,26 +284,27 @@ model Vaccination {
 }
 
 model Prescription {
-  id              String                     @id @default(uuid())
-  petId           String
-  medicalRecordId String?
-  veterinarianId  String
-  organizationId  String?
-  medication      String
-  dosage          String
-  frequency       String
-  duration        String?
-  instructions    String?
-  startsAt        DateTime?
-  endsAt          DateTime?
-  intervalMinutes Int?
-  prescribedAt    DateTime                   @default(now())
-  createdAt       DateTime                   @default(now())
-  pet             Pet                        @relation(fields: [petId], references: [id], onDelete: Cascade)
-  medicalRecord   MedicalRecord?             @relation(fields: [medicalRecordId], references: [id], onDelete: SetNull)
-  veterinarian    User                       @relation("PrescriptionVeterinarian", fields: [veterinarianId], references: [id])
-  organization    Organization?              @relation(fields: [organizationId], references: [id])
-  adherenceEvents MedicationAdherenceEvent[]
+  administrationRoute String?
+  id                  String                     @id @default(uuid())
+  petId               String
+  medicalRecordId     String?
+  veterinarianId      String
+  organizationId      String?
+  medication          String
+  dosage              String
+  frequency           String
+  duration            String?
+  instructions        String?
+  startsAt            DateTime?
+  endsAt              DateTime?
+  intervalMinutes     Int?
+  prescribedAt        DateTime                   @default(now())
+  createdAt           DateTime                   @default(now())
+  pet                 Pet                        @relation(fields: [petId], references: [id], onDelete: Cascade)
+  medicalRecord       MedicalRecord?             @relation(fields: [medicalRecordId], references: [id], onDelete: SetNull)
+  veterinarian        User                       @relation("PrescriptionVeterinarian", fields: [veterinarianId], references: [id])
+  organization        Organization?              @relation(fields: [organizationId], references: [id])
+  adherenceEvents     MedicationAdherenceEvent[]
 }
 
 model MedicationAdherenceEvent {
@@ -317,6 +342,7 @@ model Allergy {
 }
 
 model ClinicalAttachment {
+  isPetPhoto      Boolean        @default(false)
   id              String         @id @default(uuid())
   petId           String
   medicalRecordId String?
@@ -333,16 +359,21 @@ model ClinicalAttachment {
 }
 
 model AccessGrant {
-  id        String      @id @default(uuid())
-  tokenHash String      @unique
-  petId     String
-  level     AccessLevel @default(READ)
-  expiresAt DateTime
-  maxUses   Int         @default(1)
-  uses      Int         @default(0)
-  revokedAt DateTime?
-  createdAt DateTime    @default(now())
-  pet       Pet         @relation(fields: [petId], references: [id], onDelete: Cascade)
+  professionalId String?
+  openedAt       DateTime?
+  downloads      Int         @default(0)
+  id             String      @id @default(uuid())
+  tokenHash      String      @unique
+  petId          String
+  level          AccessLevel @default(READ)
+  expiresAt      DateTime
+  maxUses        Int         @default(1)
+  uses           Int         @default(0)
+  revokedAt      DateTime?
+  createdAt      DateTime    @default(now())
+  pet            Pet         @relation(fields: [petId], references: [id], onDelete: Cascade)
+
+  @@index([petId, expiresAt])
 }
 
 model AuditEvent {
@@ -369,5 +400,21 @@ model SyncEvent {
   user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, createdAt])
+  @@index([entityType, entityId])
   @@index([entityType, entityId, version])
+}
+
+model ClinicalOperation {
+  actorId       String
+  clientEventId String
+  petId         String
+  kind          String
+  fingerprint   String
+  resultId      String
+  createdAt     DateTime @default(now())
+  actor         User     @relation(fields: [actorId], references: [id], onDelete: Restrict)
+  pet           Pet      @relation(fields: [petId], references: [id], onDelete: Restrict)
+
+  @@id([actorId, clientEventId])
+  @@index([petId, createdAt])
 }

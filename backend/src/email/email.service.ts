@@ -11,7 +11,6 @@ export class EmailService {
       if (process.env.NODE_ENV === 'production') {
         throw new ServiceUnavailableException('Email provider is not configured');
       }
-      console.info(`[email-dev] to=${to} subject=${subject} text=${text}`);
       return { delivered: false, development: true };
     }
 

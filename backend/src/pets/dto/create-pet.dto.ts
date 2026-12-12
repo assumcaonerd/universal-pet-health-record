@@ -1,5 +1,5 @@
 import { PetSpecies } from '@prisma/client';
-import { IsDateString, IsEnum, IsOptional, IsString, MinLength } from 'class-validator';
+import { Matches, MaxLength, IsDateString, IsEnum, IsOptional, IsString, MinLength } from 'class-validator';
 
 export class CreatePetDto {
   @IsString()
@@ -19,5 +19,19 @@ export class CreatePetDto {
 
   @IsOptional()
   @IsString()
+  @Matches(/^[0-9]{15}$/)
   microchip?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  sex?: string;
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  coat?: string;
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000)
+  chronicConditions?: string;
 }

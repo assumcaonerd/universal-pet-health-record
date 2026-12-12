@@ -59,7 +59,12 @@ export class AuthService {
           verified = consumed.count === 1;
           if (verified) {
             await this.prisma.auditEvent.create({
-              data: { actorId: user.id, action: 'AUTH_MFA_RECOVERY_CODE_USED', entityType: 'User', entityId: user.id },
+              data: {
+                actorId: user.id,
+                action: 'AUTH_MFA_RECOVERY_CODE_USED',
+                entityType: 'User',
+                entityId: user.id,
+              },
             });
           }
         }
@@ -78,7 +83,10 @@ export class AuthService {
 
   async refresh(dto: RefreshTokenDto, context?: { userAgent?: string; ipAddress?: string }) {
     const hash = this.hashToken(dto.refreshToken);
-    const session = await this.prisma.authSession.findUnique({ where: { refreshTokenHash: hash }, include: { user: true } });
+    const session = await this.prisma.authSession.findUnique({
+      where: { refreshTokenHash: hash },
+      include: { user: true },
+    });
     if (!session || session.revokedAt || session.expiresAt <= new Date()) {
       throw new UnauthorizedException('Invalid or expired refresh token');
     }
@@ -99,20 +107,35 @@ export class AuthService {
       });
       if (updated.count !== 1) return false;
       await tx.auditEvent.create({
-        data: { actorId: session.userId, action: 'AUTH_SESSION_REFRESHED', entityType: 'AuthSession', entityId: session.id },
+        data: {
+          actorId: session.userId,
+          action: 'AUTH_SESSION_REFRESHED',
+          entityType: 'AuthSession',
+          entityId: session.id,
+        },
       });
       return true;
     });
     if (!rotated) throw new UnauthorizedException('Refresh token already rotated or revoked');
 
-    const accessToken = await this.jwt.signAsync({ sub: session.user.id, email: session.user.email, role: session.user.role });
+    const accessToken = await this.jwt.signAsync({
+      sid: session.id,
+      sub: session.user.id,
+      email: session.user.email,
+      role: session.user.role,
+    });
     return {
       accessToken,
       refreshToken: nextRefreshToken,
       expiresInSeconds: 3600,
       refreshExpiresAt: nextExpiresAt.toISOString(),
       sessionId: session.id,
-      user: { id: session.user.id, email: session.user.email, role: session.user.role, name: session.user.name },
+      user: {
+        id: session.user.id,
+        email: session.user.email,
+        role: session.user.role,
+        name: session.user.name,
+      },
     };
   }
 
@@ -124,7 +147,12 @@ export class AuthService {
       await this.prisma.$transaction([
         this.prisma.authSession.update({ where: { id: session.id }, data: { revokedAt: new Date() } }),
         this.prisma.auditEvent.create({
-          data: { actorId: session.userId, action: 'AUTH_SESSION_REVOKED', entityType: 'AuthSession', entityId: session.id },
+          data: {
+            actorId: session.userId,
+            action: 'AUTH_SESSION_REVOKED',
+            entityType: 'AuthSession',
+            entityId: session.id,
+          },
         }),
       ]);
     }
@@ -138,22 +166,41 @@ export class AuthService {
     const tokenHash = this.hashToken(token);
     const expiresAt = new Date(Date.now() + 30 * 60 * 1000);
     await this.prisma.passwordResetToken.create({ data: { userId: user.id, tokenHash, expiresAt } });
-    await this.prisma.auditEvent.create({ data: { actorId: user.id, action: 'PASSWORD_RESET_REQUESTED', entityType: 'User', entityId: user.id } });
+    await this.prisma.auditEvent.create({
+      data: { actorId: user.id, action: 'PASSWORD_RESET_REQUESTED', entityType: 'User', entityId: user.id },
+    });
     const baseUrl = process.env.APP_PUBLIC_URL ?? 'http://localhost:3001';
-    await this.email.send(user.email, 'Recuperacao de senha', `Redefina sua senha: ${baseUrl}/reset-password?token=${encodeURIComponent(token)}`);
-    return process.env.NODE_ENV === 'production' ? { accepted: true } : { accepted: true, developmentToken: token, expiresAt: expiresAt.toISOString() };
+    await this.email.send(
+      user.email,
+      'Recuperacao de senha',
+      `Redefina sua senha: ${baseUrl}/reset-password?token=${encodeURIComponent(token)}`,
+    );
+    return process.env.NODE_ENV === 'production'
+      ? { accepted: true }
+      : { accepted: true, developmentToken: token, expiresAt: expiresAt.toISOString() };
   }
 
   async confirmPasswordReset(dto: PasswordResetConfirmDto) {
     const tokenHash = this.hashToken(dto.token);
     const reset = await this.prisma.passwordResetToken.findUnique({ where: { tokenHash } });
-    if (!reset || reset.usedAt || reset.expiresAt <= new Date()) throw new UnauthorizedException('Invalid or expired reset token');
+    if (!reset || reset.usedAt || reset.expiresAt <= new Date())
+      throw new UnauthorizedException('Invalid or expired reset token');
     const passwordHash = await bcrypt.hash(dto.newPassword, 12);
     await this.prisma.$transaction([
       this.prisma.user.update({ where: { id: reset.userId }, data: { passwordHash } }),
       this.prisma.passwordResetToken.update({ where: { id: reset.id }, data: { usedAt: new Date() } }),
-      this.prisma.authSession.updateMany({ where: { userId: reset.userId, revokedAt: null }, data: { revokedAt: new Date() } }),
-      this.prisma.auditEvent.create({ data: { actorId: reset.userId, action: 'PASSWORD_RESET_COMPLETED', entityType: 'User', entityId: reset.userId } }),
+      this.prisma.authSession.updateMany({
+        where: { userId: reset.userId, revokedAt: null },
+        data: { revokedAt: new Date() },
+      }),
+      this.prisma.auditEvent.create({
+        data: {
+          actorId: reset.userId,
+          action: 'PASSWORD_RESET_COMPLETED',
+          entityType: 'User',
+          entityId: reset.userId,
+        },
+      }),
     ]);
     return { changed: true, sessionsRevoked: true };
   }
@@ -172,22 +219,38 @@ export class AuthService {
             userId: id,
             OR: [
               ...(context?.deviceId ? [{ deviceId: context.deviceId }] : []),
-              ...(context?.ipAddress && context?.userAgent ? [{ ipAddress: context.ipAddress, userAgent: context.userAgent }] : []),
+              ...(context?.ipAddress && context?.userAgent
+                ? [{ ipAddress: context.ipAddress, userAgent: context.userAgent }]
+                : []),
             ],
           },
         })
       : null;
 
-    const accessToken = await this.jwt.signAsync({ sub: id, email, role });
     const refreshToken = this.createOpaqueToken();
     const refreshTokenHash = this.hashToken(refreshToken);
     const refreshExpiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
     const session = await this.prisma.authSession.create({
-      data: { userId: id, refreshTokenHash, deviceId: context?.deviceId, userAgent: context?.userAgent, ipAddress: context?.ipAddress, expiresAt: refreshExpiresAt },
+      data: {
+        userId: id,
+        refreshTokenHash,
+        deviceId: context?.deviceId,
+        userAgent: context?.userAgent,
+        ipAddress: context?.ipAddress,
+        expiresAt: refreshExpiresAt,
+      },
     });
 
+    const accessToken = await this.jwt.signAsync({ sub: id, email, role, sid: session.id });
     const auditWrites = [
-      this.prisma.auditEvent.create({ data: { actorId: id, action: 'AUTH_SESSION_CREATED', entityType: 'AuthSession', entityId: session.id } }),
+      this.prisma.auditEvent.create({
+        data: {
+          actorId: id,
+          action: 'AUTH_SESSION_CREATED',
+          entityType: 'AuthSession',
+          entityId: session.id,
+        },
+      }),
     ];
     if (priorSession && !knownContext) {
       auditWrites.push(
@@ -197,7 +260,11 @@ export class AuthService {
             action: 'AUTH_LOGIN_NEW_CONTEXT',
             entityType: 'AuthSession',
             entityId: session.id,
-            metadata: { deviceId: context?.deviceId ?? null, ipAddress: context?.ipAddress ?? null, userAgent: context?.userAgent ?? null },
+            metadata: {
+              deviceId: context?.deviceId ?? null,
+              ipAddress: context?.ipAddress ?? null,
+              userAgent: context?.userAgent ?? null,
+            },
           },
         }),
       );

@@ -1,18 +1,32 @@
-import { IsDateString, IsInt, IsNotEmpty, IsOptional, IsString, IsUUID, Max, MaxLength, Min } from 'class-validator';
+import {
+  Matches,
+  IsDateString,
+  IsInt,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Max,
+  MaxLength,
+  Min,
+} from 'class-validator';
 
 export class CreatePrescriptionDto {
   @IsString()
   @IsNotEmpty()
+  @Matches(/\S/)
   @MaxLength(200)
   medication!: string;
 
   @IsString()
   @IsNotEmpty()
+  @Matches(/\S/)
   @MaxLength(200)
   dosage!: string;
 
   @IsString()
   @IsNotEmpty()
+  @Matches(/\S/)
   @MaxLength(200)
   frequency!: string;
 
@@ -27,11 +41,11 @@ export class CreatePrescriptionDto {
   instructions?: string;
 
   @IsOptional()
-  @IsDateString()
+  @IsDateString({ strict: true })
   startsAt?: string;
 
   @IsOptional()
-  @IsDateString()
+  @IsDateString({ strict: true })
   endsAt?: string;
 
   @IsOptional()
@@ -50,5 +64,9 @@ export class CreatePrescriptionDto {
 
   @IsString()
   @IsNotEmpty()
+  @Matches(/\S/)
+  @Matches(/^[A-Za-z0-9_-]{43}$/)
   accessToken!: string;
+  @IsOptional() @IsUUID() clientEventId?: string;
+  @IsOptional() @IsString() @MaxLength(120) administrationRoute?: string;
 }

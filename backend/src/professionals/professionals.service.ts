@@ -13,6 +13,7 @@ export class ProfessionalsService {
     const profile = await this.prisma.professionalProfile.upsert({
       where: { userId },
       update: {
+        verificationStatus: 'PENDING',
         licenseNumber: dto.licenseNumber,
         licenseState: dto.licenseState.toUpperCase(),
         specialty: dto.specialty,

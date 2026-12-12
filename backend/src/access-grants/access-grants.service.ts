@@ -1,87 +1,203 @@
-import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import { createHash, randomBytes } from 'crypto';
+import { ForbiddenException, Injectable } from '@nestjs/common';
+import { randomBytes } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
+import { StorageService } from '../storage/storage.service';
+import { author, digest, lockGrant, verified, Tx } from './clinical-access';
 import { CreateAccessGrantDto } from './dto/create-access-grant.dto';
+import { ResolveDto } from './dto/resolve.dto';
 
+const summary = {
+  id: true,
+  level: true,
+  expiresAt: true,
+  maxUses: true,
+  uses: true,
+  revokedAt: true,
+  openedAt: true,
+};
 @Injectable()
 export class AccessGrantsService {
-  constructor(private readonly prisma: PrismaService) {}
-
-  private hash(token: string) {
-    return createHash('sha256').update(token).digest('hex');
-  }
-
-  async create(ownerId: string, petId: string, dto: CreateAccessGrantDto) {
-    const pet = await this.prisma.pet.findFirst({ where: { id: petId, primaryOwnerId: ownerId } });
-    if (!pet) throw new ForbiddenException('Only the primary owner may grant access');
-
-    const token = randomBytes(32).toString('base64url');
-    const expiresInMinutes = dto.expiresInMinutes ?? 15;
-    const grant = await this.prisma.accessGrant.create({
-      data: {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly storage: StorageService,
+  ) {}
+  async list(ownerId: string, petId: string) {
+    return this.prisma.accessGrant.findMany({
+      where: {
         petId,
-        tokenHash: this.hash(token),
-        level: dto.level ?? 'READ',
-        expiresAt: new Date(Date.now() + expiresInMinutes * 60_000),
-        maxUses: dto.maxUses ?? 1,
+        pet: { primaryOwnerId: ownerId },
+        revokedAt: null,
+        expiresAt: { gt: new Date() },
+        uses: { lt: this.prisma.accessGrant.fields.maxUses },
       },
+      select: summary,
+      orderBy: { expiresAt: 'asc' },
     });
-
-    await this.prisma.auditEvent.create({
-      data: {
-        actorId: ownerId,
-        action: 'ACCESS_GRANT_CREATED',
-        entityType: 'AccessGrant',
-        entityId: grant.id,
-        metadata: { petId, level: grant.level, expiresAt: grant.expiresAt.toISOString(), maxUses: grant.maxUses },
-      },
-    });
-
-    return { token, grant };
   }
-
-  async resolve(token: string) {
-    const grant = await this.prisma.accessGrant.findUnique({
-      where: { tokenHash: this.hash(token) },
-      include: { pet: true },
+  create(ownerId: string, petId: string, dto: CreateAccessGrantDto) {
+    return this.prisma.$transaction(async (tx) => {
+      if (!(await tx.pet.findFirst({ where: { id: petId, primaryOwnerId: ownerId } })))
+        throw new ForbiddenException();
+      const token = randomBytes(32).toString('base64url');
+      const grant = await tx.accessGrant.create({
+        data: {
+          petId,
+          tokenHash: digest(token),
+          level: dto.level ?? 'READ',
+          expiresAt: new Date(Date.now() + (dto.expiresInMinutes ?? 15) * 60000),
+          maxUses: dto.maxUses ?? 1,
+        },
+        select: summary,
+      });
+      await tx.auditEvent.create({
+        data: {
+          actorId: ownerId,
+          action: 'ACCESS_GRANT_CREATED',
+          entityType: 'AccessGrant',
+          entityId: grant.id,
+          metadata: {
+            petId,
+            level: grant.level,
+            expiresAt: grant.expiresAt.toISOString(),
+            maxUses: grant.maxUses,
+          },
+        },
+      });
+      return { token, grant };
     });
-
-    if (!grant) throw new NotFoundException('Access grant not found');
-    if (grant.revokedAt || grant.expiresAt <= new Date() || grant.uses >= grant.maxUses) {
-      throw new ForbiddenException('Access grant is no longer valid');
-    }
-
-    const consumed = await this.prisma.accessGrant.update({
-      where: { id: grant.id },
-      data: { uses: { increment: 1 } },
-      include: { pet: true },
-    });
-
-    await this.prisma.auditEvent.create({
-      data: {
-        action: 'ACCESS_GRANT_USED',
-        entityType: 'AccessGrant',
-        entityId: consumed.id,
-        metadata: { petId: consumed.petId, uses: consumed.uses },
-      },
-    });
-
-    return consumed;
   }
-
-  async revoke(ownerId: string, grantId: string) {
-    const grant = await this.prisma.accessGrant.findFirst({
-      where: { id: grantId, pet: { primaryOwnerId: ownerId } },
+  async resolve(actorId: string, dto: ResolveDto) {
+    return this.prisma.$transaction(async (tx) => {
+      await verified(tx, actorId);
+      const g = await lockGrant(tx, actorId, dto.accessToken);
+      if (g.uses >= g.maxUses || (g.level === 'WRITE' && g.openedAt)) throw new ForbiddenException();
+      const pet = await tx.pet.findFirst({
+        where: { id: g.petId, microchip: dto.microchip ?? undefined },
+        select: {
+          id: true,
+          name: true,
+          breed: true,
+          birthDate: true,
+          sex: true,
+          coat: true,
+          chronicConditions: true,
+          species: true,
+          microchip: true,
+          version: true,
+          medicalRecords: {
+            include: { veterinarian: author, versions: { orderBy: { version: 'asc' } } },
+            orderBy: { occurredAt: 'desc' },
+          },
+          allergies: {
+            select: {
+              id: true,
+              allergen: true,
+              reaction: true,
+              severity: true,
+              active: true,
+              createdAt: true,
+            },
+          },
+          vaccinations: { include: { veterinarian: author }, orderBy: { dateAdministered: 'desc' } },
+          prescriptions: { include: { veterinarian: author }, orderBy: { prescribedAt: 'desc' } },
+          attachments: {
+            select: {
+              id: true,
+              fileName: true,
+              sizeBytes: true,
+              mimeType: true,
+              createdAt: true,
+              isPetPhoto: true,
+            },
+          },
+        },
+      });
+      if (!pet) throw new ForbiddenException();
+      const organizations = await tx.organization.findMany({
+        where: {
+          memberships: {
+            some: { userId: actorId, status: 'VERIFIED', role: { in: ['ADMIN', 'VETERINARIAN'] } },
+          },
+        },
+        select: { id: true, name: true },
+      });
+      const grant = await tx.accessGrant.update({
+        where: { id: g.id },
+        data: {
+          openedAt: new Date(),
+          professionalId: actorId,
+          uses: { increment: g.level === 'READ' ? 1 : 0 },
+        },
+        select: summary,
+      });
+      await tx.auditEvent.create({
+        data: {
+          actorId,
+          action: 'CLINICAL_ACCESS_OPENED',
+          entityType: 'AccessGrant',
+          entityId: g.id,
+          metadata: { petId: g.petId, level: g.level, uses: grant.uses },
+        },
+      });
+      return { pet, grant, organizations };
     });
-    if (!grant) throw new ForbiddenException('Only the primary owner may revoke access');
-
-    const revoked = await this.prisma.accessGrant.update({
-      where: { id: grantId },
-      data: { revokedAt: new Date() },
+  }
+  private async active(tx: Tx, actorId: string, dto: ResolveDto) {
+    await verified(tx, actorId);
+    const g = await lockGrant(tx, actorId, dto.accessToken);
+    if (!g.openedAt || g.professionalId !== actorId || (g.level === 'WRITE' && g.uses >= g.maxUses))
+      throw new ForbiddenException();
+    return g;
+  }
+  status(actorId: string, dto: ResolveDto) {
+    return this.prisma.$transaction(async (tx) => {
+      const g = await this.active(tx, actorId, dto);
+      return { petId: g.petId, uses: g.uses, level: g.level, maxUses: g.maxUses, expiresAt: g.expiresAt };
     });
-    await this.prisma.auditEvent.create({
-      data: { actorId: ownerId, action: 'ACCESS_GRANT_REVOKED', entityType: 'AccessGrant', entityId: grantId },
+  }
+  download(actorId: string, dto: ResolveDto, id: string) {
+    return this.prisma.$transaction(async (tx) => {
+      const g = await this.active(tx, actorId, dto);
+      if (g.downloads >= 8) throw new ForbiddenException();
+      const attachment = await tx.clinicalAttachment.findFirst({ where: { id, petId: g.petId } });
+      if (!attachment) throw new ForbiddenException();
+      const seconds = Math.min(60, Math.floor((g.expiresAt.getTime() - Date.now()) / 1000));
+      if (seconds < 1) throw new ForbiddenException();
+      const signed = await this.storage.createPresignedDownload(
+        attachment.storageKey,
+        attachment.fileName,
+        attachment.mimeType,
+        seconds,
+      );
+      await tx.accessGrant.update({ where: { id: g.id }, data: { downloads: { increment: 1 } } });
+      await tx.auditEvent.create({
+        data: {
+          actorId,
+          action: 'CLINICAL_ATTACHMENT_DOWNLOAD_AUTHORIZED',
+          entityType: 'ClinicalAttachment',
+          entityId: id,
+          metadata: { grantId: g.id },
+        },
+      });
+      return signed;
     });
-    return revoked;
+  }
+  revoke(ownerId: string, grantId: string) {
+    return this.prisma.$transaction(async (tx) => {
+      const r = await tx.accessGrant.updateMany({
+        where: { id: grantId, pet: { primaryOwnerId: ownerId } },
+        data: { revokedAt: new Date() },
+      });
+      if (!r.count) throw new ForbiddenException();
+      await tx.auditEvent.create({
+        data: {
+          actorId: ownerId,
+          action: 'ACCESS_GRANT_REVOKED',
+          entityType: 'AccessGrant',
+          entityId: grantId,
+        },
+      });
+      return { id: grantId, revoked: true };
+    });
   }
 }

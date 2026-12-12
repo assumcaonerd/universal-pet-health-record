@@ -1,8 +1,9 @@
-import { IsDateString, IsNotEmpty, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
+import { Matches, IsDateString, IsNotEmpty, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
 
 export class CreateVaccinationDto {
   @IsString()
   @IsNotEmpty()
+  @Matches(/\S/)
   @MaxLength(160)
   vaccineName!: string;
 
@@ -16,11 +17,11 @@ export class CreateVaccinationDto {
   @MaxLength(120)
   batchNumber?: string;
 
-  @IsDateString()
+  @IsDateString({ strict: true })
   dateAdministered!: string;
 
   @IsOptional()
-  @IsDateString()
+  @IsDateString({ strict: true })
   nextDueDate?: string;
 
   @IsOptional()
@@ -29,5 +30,8 @@ export class CreateVaccinationDto {
 
   @IsString()
   @IsNotEmpty()
+  @Matches(/\S/)
+  @Matches(/^[A-Za-z0-9_-]{43}$/)
   accessToken!: string;
+  @IsOptional() @IsUUID() clientEventId?: string;
 }
