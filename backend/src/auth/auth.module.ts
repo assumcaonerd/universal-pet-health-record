@@ -8,10 +8,10 @@ import { TotpService } from './totp.service';
 import { VerifiedEmailGuard } from './verified-email.guard';
 
 if (
-  process.env.NODE_ENV === 'production' &&
+  !['development', 'test'].includes(process.env.NODE_ENV ?? '') &&
   (!process.env.JWT_SECRET ||
     process.env.JWT_SECRET.length < 32 ||
-    process.env.JWT_SECRET.startsWith('change-me'))
+    process.env.JWT_SECRET.startsWith('change-me') || process.env.JWT_SECRET.startsWith('dev-only'))
 ) {
   throw new Error('Configure JWT_SECRET for production');
 }
@@ -22,7 +22,7 @@ if (
     UsersModule,
     JwtModule.register({
       global: true,
-      secret: process.env.JWT_SECRET ?? 'dev-only-change-me',
+      secret: process.env.JWT_SECRET || 'dev-only-change-me',
       signOptions: { expiresIn: '1h' },
     }),
   ],

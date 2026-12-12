@@ -175,7 +175,7 @@ export class AuthService {
       'Recuperacao de senha',
       `Redefina sua senha: ${baseUrl}/reset-password?token=${encodeURIComponent(token)}`,
     );
-    return process.env.NODE_ENV === 'production'
+    return !['development', 'test'].includes(process.env.NODE_ENV ?? '')
       ? { accepted: true }
       : { accepted: true, developmentToken: token, expiresAt: expiresAt.toISOString() };
   }

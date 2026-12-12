@@ -12,7 +12,7 @@ export class TotpService {
       if (key.length !== 32) throw new InternalServerErrorException('MFA_ENCRYPTION_KEY must decode to 32 bytes');
       return key;
     }
-    if (process.env.NODE_ENV === 'production') {
+    if (!['development', 'test'].includes(process.env.NODE_ENV ?? '')) {
       throw new InternalServerErrorException('MFA_ENCRYPTION_KEY is not configured');
     }
     return createHash('sha256').update(process.env.JWT_SECRET ?? 'development-only-mfa-key').digest();
