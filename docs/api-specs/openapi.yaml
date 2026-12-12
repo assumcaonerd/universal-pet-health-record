@@ -1,14 +1,883 @@
-openapi: 3.0.3
+openapi: 3.0.0
+paths:
+  /api/health:
+    get:
+      operationId: HealthController_check
+      parameters: []
+      responses:
+        '200':
+          description: ''
+      tags:
+      - Health
+  /api/auth/register:
+    post:
+      operationId: AuthController_register
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterDto'
+      responses:
+        '201':
+          description: ''
+      tags:
+      - Auth
+  /api/auth/login:
+    post:
+      operationId: AuthController_login
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginDto'
+      responses:
+        '201':
+          description: ''
+      tags:
+      - Auth
+  /api/auth/refresh:
+    post:
+      operationId: AuthController_refresh
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshTokenDto'
+      responses:
+        '201':
+          description: ''
+      tags:
+      - Auth
+  /api/auth/logout:
+    post:
+      operationId: AuthController_logout
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshTokenDto'
+      responses:
+        '201':
+          description: ''
+      tags:
+      - Auth
+  /api/auth/password-reset/request:
+    post:
+      operationId: AuthController_requestPasswordReset
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordResetRequestDto'
+      responses:
+        '201':
+          description: ''
+      tags:
+      - Auth
+  /api/auth/password-reset/confirm:
+    post:
+      operationId: AuthController_confirmPasswordReset
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordResetConfirmDto'
+      responses:
+        '201':
+          description: ''
+      tags:
+      - Auth
+  /api/account/email-verification/confirm:
+    post:
+      operationId: AccountController_confirmEmail
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfirmEmailDto'
+      responses:
+        '201':
+          description: ''
+      tags:
+      - Account
+  /api/account/email-verification/request:
+    post:
+      operationId: AccountController_requestEmailVerification
+      parameters: []
+      responses:
+        '201':
+          description: ''
+      tags:
+      - Account
+  /api/account/security:
+    get:
+      operationId: AccountController_securitySummary
+      parameters: []
+      responses:
+        '200':
+          description: ''
+      tags:
+      - Account
+  /api/account/mfa:
+    get:
+      operationId: AccountController_getMfaStatus
+      parameters: []
+      responses:
+        '200':
+          description: ''
+      tags:
+      - Account
+    delete:
+      operationId: AccountController_disableMfa
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MfaCodeDto'
+      responses:
+        '200':
+          description: ''
+      tags:
+      - Account
+  /api/account/mfa/setup:
+    post:
+      operationId: AccountController_setupMfa
+      parameters: []
+      responses:
+        '201':
+          description: ''
+      tags:
+      - Account
+  /api/account/mfa/confirm:
+    post:
+      operationId: AccountController_confirmMfa
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MfaCodeDto'
+      responses:
+        '201':
+          description: ''
+      tags:
+      - Account
+  /api/account/mfa/recovery-codes/regenerate:
+    post:
+      operationId: AccountController_regenerateRecoveryCodes
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MfaCodeDto'
+      responses:
+        '201':
+          description: ''
+      tags:
+      - Account
+  /api/account/sessions:
+    get:
+      operationId: AccountController_listSessions
+      parameters: []
+      responses:
+        '200':
+          description: ''
+      tags:
+      - Account
+  /api/account/sessions/{sessionId}:
+    delete:
+      operationId: AccountController_revokeSession
+      parameters:
+      - name: sessionId
+        required: true
+        in: path
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ''
+      tags:
+      - Account
+  /api/pets:
+    get:
+      operationId: PetsController_list
+      parameters: []
+      responses:
+        '200':
+          description: ''
+      tags:
+      - Pets
+    post:
+      operationId: PetsController_create
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreatePetDto'
+      responses:
+        '201':
+          description: ''
+      tags:
+      - Pets
+  /api/pets/reminder-sources:
+    get:
+      operationId: PetsController_reminders
+      parameters: []
+      responses:
+        '200':
+          description: ''
+      tags:
+      - Pets
+  /api/pets/{id}:
+    get:
+      operationId: PetsController_get
+      parameters:
+      - name: id
+        required: true
+        in: path
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ''
+      tags:
+      - Pets
+    patch:
+      operationId: PetsController_update
+      parameters:
+      - name: id
+        required: true
+        in: path
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdatePetDto'
+      responses:
+        '200':
+          description: ''
+      tags:
+      - Pets
+    delete:
+      operationId: PetsController_remove
+      parameters:
+      - name: id
+        required: true
+        in: path
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ''
+      tags:
+      - Pets
+  /api/organizations:
+    post:
+      operationId: OrganizationsController_create
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateOrganizationDto'
+      responses:
+        '201':
+          description: ''
+      tags:
+      - Organizations
+    get:
+      operationId: OrganizationsController_list
+      parameters: []
+      responses:
+        '200':
+          description: ''
+      tags:
+      - Organizations
+  /api/organizations/{id}:
+    get:
+      operationId: OrganizationsController_get
+      parameters:
+      - name: id
+        required: true
+        in: path
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ''
+      tags:
+      - Organizations
+  /api/organizations/{organizationId}/members:
+    post:
+      operationId: OrganizationMembersController_addMember
+      parameters:
+      - name: organizationId
+        required: true
+        in: path
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddMemberDto'
+      responses:
+        '201':
+          description: ''
+      tags:
+      - OrganizationMembers
+  /api/professionals/me:
+    put:
+      operationId: ProfessionalsController_upsert
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpsertProfessionalProfileDto'
+      responses:
+        '200':
+          description: ''
+      tags:
+      - Professionals
+    get:
+      operationId: ProfessionalsController_getMine
+      parameters: []
+      responses:
+        '200':
+          description: ''
+      tags:
+      - Professionals
+  /api/access-grants/pets/{petId}:
+    post:
+      operationId: AccessGrantsController_create
+      parameters:
+      - name: petId
+        required: true
+        in: path
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateAccessGrantDto'
+      responses:
+        '201':
+          description: ''
+      tags:
+      - AccessGrants
+    get:
+      operationId: AccessGrantsController_list
+      parameters:
+      - name: petId
+        required: true
+        in: path
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ''
+      tags:
+      - AccessGrants
+  /api/access-grants/resolve:
+    post:
+      operationId: AccessGrantsController_resolve
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResolveDto'
+      responses:
+        '201':
+          description: ''
+      tags:
+      - AccessGrants
+  /api/access-grants/status:
+    post:
+      operationId: AccessGrantsController_status
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResolveDto'
+      responses:
+        '201':
+          description: ''
+      tags:
+      - AccessGrants
+  /api/access-grants/attachments/{id}:
+    post:
+      operationId: AccessGrantsController_download
+      parameters:
+      - name: id
+        required: true
+        in: path
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResolveDto'
+      responses:
+        '201':
+          description: ''
+      tags:
+      - AccessGrants
+  /api/access-grants/{grantId}:
+    delete:
+      operationId: AccessGrantsController_revoke
+      parameters:
+      - name: grantId
+        required: true
+        in: path
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ''
+      tags:
+      - AccessGrants
+  /api/pets/{petId}/medical-records:
+    get:
+      operationId: MedicalRecordsController_list
+      parameters:
+      - name: petId
+        required: true
+        in: path
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ''
+      tags:
+      - MedicalRecords
+    post:
+      operationId: MedicalRecordsController_create
+      parameters:
+      - name: petId
+        required: true
+        in: path
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateMedicalRecordDto'
+      responses:
+        '201':
+          description: ''
+      tags:
+      - MedicalRecords
+  /api/medical-records/{recordId}/amend:
+    patch:
+      operationId: MedicalRecordsController_amend
+      parameters:
+      - name: recordId
+        required: true
+        in: path
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AmendMedicalRecordDto'
+      responses:
+        '200':
+          description: ''
+      tags:
+      - MedicalRecords
+  /api/pets/{petId}/vaccinations:
+    get:
+      operationId: VaccinationsController_list
+      parameters:
+      - name: petId
+        required: true
+        in: path
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ''
+      tags:
+      - Vaccinations
+    post:
+      operationId: VaccinationsController_create
+      parameters:
+      - name: petId
+        required: true
+        in: path
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateVaccinationDto'
+      responses:
+        '201':
+          description: ''
+      tags:
+      - Vaccinations
+  /api/pets/{petId}/prescriptions:
+    get:
+      operationId: PrescriptionsController_list
+      parameters:
+      - name: petId
+        required: true
+        in: path
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ''
+      tags:
+      - Prescriptions
+    post:
+      operationId: PrescriptionsController_create
+      parameters:
+      - name: petId
+        required: true
+        in: path
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreatePrescriptionDto'
+      responses:
+        '201':
+          description: ''
+      tags:
+      - Prescriptions
+  /api/pets/{petId}/prescriptions/{prescriptionId}/adherence:
+    get:
+      operationId: PrescriptionsController_adherence
+      parameters:
+      - name: petId
+        required: true
+        in: path
+        schema:
+          type: string
+      - name: prescriptionId
+        required: true
+        in: path
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ''
+      tags:
+      - Prescriptions
+    post:
+      operationId: PrescriptionsController_recordAdherence
+      parameters:
+      - name: petId
+        required: true
+        in: path
+        schema:
+          type: string
+      - name: prescriptionId
+        required: true
+        in: path
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecordAdherenceDto'
+      responses:
+        '201':
+          description: ''
+      tags:
+      - Prescriptions
+  /api/pets/{petId}/allergies:
+    get:
+      operationId: AllergiesController_list
+      parameters:
+      - name: petId
+        required: true
+        in: path
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ''
+      tags:
+      - Allergies
+    post:
+      operationId: AllergiesController_create
+      parameters:
+      - name: petId
+        required: true
+        in: path
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateAllergyDto'
+      responses:
+        '201':
+          description: ''
+      tags:
+      - Allergies
+  /api/pets/{petId}/allergies/{allergyId}/deactivate:
+    patch:
+      operationId: AllergiesController_deactivate
+      parameters:
+      - name: petId
+        required: true
+        in: path
+        schema:
+          type: string
+      - name: allergyId
+        required: true
+        in: path
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ''
+      tags:
+      - Allergies
+  /api/pets/{petId}/attachments:
+    get:
+      operationId: ClinicalAttachmentsController_list
+      parameters:
+      - name: petId
+        required: true
+        in: path
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ''
+      tags:
+      - ClinicalAttachments
+  /api/pets/{petId}/attachments/upload-intent:
+    post:
+      operationId: ClinicalAttachmentsController_createUploadIntent
+      parameters:
+      - name: petId
+        required: true
+        in: path
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateUploadIntentDto'
+      responses:
+        '201':
+          description: ''
+      tags:
+      - ClinicalAttachments
+  /api/pets/{petId}/attachments/{attachmentId}/download-intent:
+    post:
+      operationId: ClinicalAttachmentsController_createDownloadIntent
+      parameters:
+      - name: petId
+        required: true
+        in: path
+        schema:
+          type: string
+      - name: attachmentId
+        required: true
+        in: path
+        schema:
+          type: string
+      responses:
+        '201':
+          description: ''
+      tags:
+      - ClinicalAttachments
+  /api/pets/{petId}/attachments/register:
+    post:
+      operationId: ClinicalAttachmentsController_register
+      parameters:
+      - name: petId
+        required: true
+        in: path
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterClinicalAttachmentDto'
+      responses:
+        '201':
+          description: ''
+      tags:
+      - ClinicalAttachments
+  /api/sync/push:
+    post:
+      operationId: SyncController_push
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PushSyncEventDto'
+      responses:
+        '201':
+          description: ''
+      tags:
+      - Sync
+  /api/sync/pull:
+    get:
+      operationId: SyncController_pull
+      parameters:
+      - name: cursor
+        required: true
+        in: query
+        schema:
+          type: string
+      - name: limit
+        required: true
+        in: query
+        schema:
+          type: string
+      - name: after
+        required: true
+        in: query
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ''
+      tags:
+      - Sync
 info:
   title: Universal Pet Health Record API
-  description: API central para prontuário universal de saúde animal
-  version: 0.1.0
-
-servers:
-  - url: https://api.example.com/v1
-    description: Produção (placeholder)
-
-paths: {}
-
+  description: API central para tutores, profissionais, prontuarios, vacinas, anexos e sincronizacao offline.
+  version: 0.3.1
+  contact: {}
+tags: []
+servers: []
 components:
-  schemas: {}
+  securitySchemes:
+    bearer:
+      scheme: bearer
+      bearerFormat: JWT
+      type: http
+  schemas:
+    RegisterDto:
+      type: object
+      properties: {}
+    LoginDto:
+      type: object
+      properties: {}
+    RefreshTokenDto:
+      type: object
+      properties: {}
+    PasswordResetRequestDto:
+      type: object
+      properties: {}
+    PasswordResetConfirmDto:
+      type: object
+      properties: {}
+    ConfirmEmailDto:
+      type: object
+      properties: {}
+    MfaCodeDto:
+      type: object
+      properties: {}
+    CreatePetDto:
+      type: object
+      properties: {}
+    UpdatePetDto:
+      type: object
+      properties: {}
+    CreateOrganizationDto:
+      type: object
+      properties: {}
+    AddMemberDto:
+      type: object
+      properties: {}
+    UpsertProfessionalProfileDto:
+      type: object
+      properties: {}
+    CreateAccessGrantDto:
+      type: object
+      properties: {}
+    ResolveDto:
+      type: object
+      properties: {}
+    CreateMedicalRecordDto:
+      type: object
+      properties: {}
+    AmendMedicalRecordDto:
+      type: object
+      properties: {}
+    CreateVaccinationDto:
+      type: object
+      properties: {}
+    RecordAdherenceDto:
+      type: object
+      properties: {}
+    CreatePrescriptionDto:
+      type: object
+      properties: {}
+    CreateAllergyDto:
+      type: object
+      properties: {}
+    CreateUploadIntentDto:
+      type: object
+      properties: {}
+    RegisterClinicalAttachmentDto:
+      type: object
+      properties: {}
+    PushSyncEventDto:
+      type: object
+      properties: {}
