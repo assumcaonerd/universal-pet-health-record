@@ -104,6 +104,24 @@ describe('Clinical HTTP + PostgreSQL', () => {
     await save(g).expect(403);
     expect(await uses(g)).toBe(1);
   });
+  it('mantém a consulta READ já aberta revogável depois do último uso', async () => {
+    const g = await grant('READ');
+    await open(g).expect(201);
+    const list = await get('access-grants/pets/' + pet, owner).expect(200);
+    expect(list.body.map((x: any) => x.id)).toContain(g.grant.id);
+    await http().delete('/api/access-grants/' + g.grant.id)
+      .auth(owner.accessToken, { type: 'bearer' }).expect(200);
+    await post('access-grants/status', vet, { accessToken: g.token }).expect(403);
+  });
+  it('atualiza fontes de lembretes apenas do dono, sem observações clínicas', async () => {
+    const g = await grant();
+    const nextDueDate = new Date(Date.now() + 86400000).toISOString();
+    await save(g, { ...vaccine, nextDueDate }, 'vaccinations').expect(201);
+    const list = await get('pets/reminder-sources', owner).expect(200);
+    expect(list.body[0].vaccinations[0].nextDueDate).toBe(nextDueDate);
+    expect(list.body[0].primaryOwnerId).toBeUndefined();
+    expect((await get('pets/reminder-sources', vet).expect(200)).body).toEqual([]);
+  });
   it('WRITE unitário abre uma vez e permite uma única gravação idempotente', async () => {
     const g = await grant();
     await open(g).expect(201);

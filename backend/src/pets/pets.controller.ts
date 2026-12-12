@@ -14,6 +14,11 @@ export class PetsController {
     return this.pets.listForOwner(req.user!.id);
   }
 
+  @Get('reminder-sources')
+  reminders(@Req() req: AuthenticatedRequest) {
+    return this.pets.reminders(req.user!.id);
+  }
+
   @Get(':id')
   get(@Param('id') id: string, @Req() req: AuthenticatedRequest) {
     return this.pets.getForOwner(id, req.user!.id);

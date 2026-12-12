@@ -28,7 +28,11 @@ export class AccessGrantsService {
         pet: { primaryOwnerId: ownerId },
         revokedAt: null,
         expiresAt: { gt: new Date() },
-        uses: { lt: this.prisma.accessGrant.fields.maxUses },
+        // The final READ can still be on screen and must remain revocable.
+        OR: [
+          { uses: { lt: this.prisma.accessGrant.fields.maxUses } },
+          { level: 'READ', openedAt: { not: null } },
+        ],
       },
       select: summary,
       orderBy: { expiresAt: 'asc' },

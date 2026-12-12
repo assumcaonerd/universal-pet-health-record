@@ -12,6 +12,30 @@ export class PetsService {
     return this.prisma.pet.findMany({ where: { primaryOwnerId: ownerId }, orderBy: { createdAt: 'desc' } });
   }
 
+  reminders(ownerId: string) {
+    return this.prisma.pet.findMany({
+      where: { primaryOwnerId: ownerId },
+      select: {
+        id: true,
+        vaccinations: {
+          where: { nextDueDate: { not: null } },
+          select: { id: true, vaccineName: true, nextDueDate: true, batchNumber: true },
+        },
+        prescriptions: {
+          where: { startsAt: { not: null }, endsAt: { gt: new Date() }, intervalMinutes: { not: null } },
+          select: {
+            id: true, medication: true, dosage: true, frequency: true, instructions: true,
+            prescribedAt: true, startsAt: true, endsAt: true, intervalMinutes: true,
+          },
+        },
+        medicalRecords: {
+          where: { followUpAt: { not: null } },
+          select: { id: true, type: true, occurredAt: true, followUpAt: true },
+        },
+      },
+    });
+  }
+
   async getForOwner(id: string, ownerId: string) {
     const pet = await this.prisma.pet.findUnique({ where: { id } });
     if (!pet) throw new NotFoundException('Pet not found');
